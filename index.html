@@ -170,10 +170,424 @@
                 </div>
             </div>
 
+            <!-- MENÜ JSON YEDEK / AKTARIM -->
+            <div class="space-y-2 border-b border-gray-800 pb-3 text-xs">
+                <h4 class="font-bold text-amber-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-code"></i> Menü JSON Dışa / İçe Aktar
+                </h4>
+                <div class="flex gap-2">
+                    <button type="button" onclick="exportMenuJson()" class="flex-1 bg-sky-600 hover:bg-sky-500 text-white font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-download"></i> JSON İndir
+                    </button>
+                    <button type="button" onclick="triggerImportMenuJson()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-upload"></i> JSON Yükle
+                    </button>
+                </div>
+                <input id="input-menu-json-file" type="file" accept=".json,application/json" class="hidden" onchange="importMenuJson(event)">
+                <p class="text-[11px] text-gray-400">Yedek dosyayı `menu.json` olarak GitHub deposuna yükleyebilir veya başka cihazdan içe aktarabilirsin.</p>
+            </div>
+
             <!-- KATEGORİ YÖNETİMİ -->
             <div class="space-y-2 border-b border-gray-800 pb-4 text-xs">
                 <h4 class="font-bold text-amber-400 flex items-center gap-1.5"><i class="fa-solid fa-layer-group"></i> Kategori Yönetimi</h4>
 
                 <div class="flex gap-2">
                     <input id="input-cat-name" type="text" placeholder="Kategori Adı (Örn: Tostlar)" class="flex-1 bg-gray-900 border border-gray-800 p-2.5 rounded-xl text-white">
-                    <button onclick="addCategory()" class="bg-
+                    <button onclick="addCategory()" class="bg-purple-accent text-white font-bold px-3 py-2.5 rounded-xl">Ekle</button>
+                </div>
+
+                <div class="mt-2 space-y-1.5 max-h-32 overflow-y-auto no-scrollbar" id="admin-cat-list"></div>
+            </div>
+
+            <!-- ÜRÜN YÖNETİMİ (EKLE / DÜZENLE) -->
+            <div class="space-y-2 text-xs">
+                <div class="flex justify-between items-center">
+                    <h4 id="product-form-title" class="font-bold text-amber-400 flex items-center gap-1.5"><i class="fa-solid fa-utensils"></i> Yeni Ürün Ekle</h4>
+                    <button id="btn-cancel-edit" onclick="resetProductForm()" class="text-xs text-gray-400 underline hidden">İptal</button>
+                </div>
+
+                <input type="hidden" id="edit-product-id" value="">
+
+                <select id="input-menu-cat" class="w-full bg-gray-900 border border-gray-800 p-2.5 rounded-xl text-white"></select>
+
+                <input id="input-menu-name" type="text" placeholder="Ürün Adı" class="w-full bg-gray-900 border border-gray-800 p-2.5 rounded-xl text-white">
+                <input id="input-menu-desc" type="text" placeholder="Açıklama / İçerik" class="w-full bg-gray-900 border border-gray-800 p-2.5 rounded-xl text-white">
+
+                <div class="flex gap-2">
+                    <input id="input-menu-price" type="number" placeholder="Fiyat (₺)" class="w-1/2 bg-gray-900 border border-gray-800 p-2.5 rounded-xl text-white">
+                    <input id="input-menu-badge" type="text" placeholder="Rozet (Örn: Şefin Tavsiyesi)" class="w-1/2 bg-gray-900 border border-gray-800 p-2.5 rounded-xl text-white">
+                </div>
+
+                <input id="input-menu-img" type="text" placeholder="Görsel URL (Unsplash vb.)" class="w-full bg-gray-900 border border-gray-800 p-2.5 rounded-xl text-white">
+
+                <button id="btn-save-product" onclick="saveProduct()" class="w-full bg-emerald-600 hover:bg-emerald-700 p-3 rounded-xl font-bold text-white text-xs">Ürünü Kaydet</button>
+            </div>
+
+            <!-- ÜRÜN LİSTESİ & SİL/DÜZENLE -->
+            <div class="space-y-2 pt-2 border-t border-gray-800 text-xs">
+                <h4 class="font-bold text-gray-300">Mevcut Ürünler (Düzenle / Sil)</h4>
+                <div id="admin-product-list" class="space-y-2 max-h-48 overflow-y-auto no-scrollbar"></div>
+            </div>
+
+            <div class="pt-3 flex gap-2">
+                <button onclick="resetToDefaults()" class="w-1/3 bg-red-900/40 text-red-300 border border-red-800 p-3 rounded-xl font-bold text-xs">Varsayılana Dön</button>
+                <button onclick="saveAdminData()" class="w-2/3 bg-purple-accent p-3 rounded-xl font-bold text-xs text-white">Değişiklikleri Kaydet & Kapat</button>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'venus_app_data_v8';
+        const FALLBACK_IMG = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?q=80&w=800';
+
+        const initialData = {
+            whatsappPhone: "905000000000",
+            adminPin: "1905",
+            categories: [
+                { id: "all", name: "Tümü", icon: "🔥" },
+                { id: "burger", name: "Burger & Pizza", icon: "🍔" },
+                { id: "atistirmalik", name: "Atıştırmalıklar", icon: "🍟" },
+                { id: "soguk", name: "Soğuk İçecekler", icon: "🥤" },
+                { id: "sicak", name: "Kahve & Çay", icon: "☕" },
+                { id: "tatli", name: "Tatlılar", icon: "🍰" }
+            ],
+            menuItems: [
+                { id: 1, category: "Burger & Pizza", name: "Venüs Special Burger", desc: "150gr %100 Dana köfte, karamelize soğan, cheddar & çıtır patates", price: 240, badge: "Şefin Tavsiyesi", img: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?q=80&w=800" },
+                { id: 2, category: "Burger & Pizza", name: "Karışık Nefis Pizza", desc: "Özel pizza sosu, mozzarella, sucuk, sosis, mantar, mısır, zeytin", price: 250, badge: "Çok Satan", img: "https://images.unsplash.com/photo-1513104890138-7c749659a591?q=80&w=800" },
+                { id: 3, category: "Burger & Pizza", name: "Çıtır Chicken Burger", desc: "Pane kaplı çıtır tavuk fileto, marul, turşu & baharatlı patates", price: 210, badge: "", img: "https://images.unsplash.com/photo-1625813506062-0aeb1d7a094b?q=80&w=800" },
+                { id: 4, category: "Atıştırmalıklar", name: "Mega Combo Sepet", desc: "Çıtır tavuklar, sosis, soğan halkası, mozzarella çubukları & patates", price: 280, badge: "Paylaşımlık", img: "https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?q=80&w=800" },
+                { id: 5, category: "Atıştırmalıklar", name: "Baharatlı Çıtır Patates", desc: "Özel Venüs baharatlı taze kızartılmış parmak patates", price: 130, badge: "", img: "https://images.unsplash.com/photo-1576107232684-1279f390859f?q=80&w=800" },
+                { id: 6, category: "Soğuk İçecekler", name: "Buz Gibi Coca-Cola", desc: "330ml Soğuk Kutu", price: 60, badge: "", img: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?q=80&w=800" },
+                { id: 7, category: "Soğuk İçecekler", name: "Iced Caramel Latte", desc: "Espresso, soğuk süt, karamel aroması ve bol buz", price: 115, badge: "Ferahlatıcı", img: "https://images.unsplash.com/photo-1517701604599-bb29b565090c?q=80&w=800" },
+                { id: 8, category: "Kahve & Çay", name: "Geleneksel Türk Kahvesi", desc: "Çikolata ve su ikramı ile birlikte", price: 65, badge: "", img: "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?q=80&w=800" },
+                { id: 9, category: "Tatlılar", name: "Sıcak Çikolatalı Sufle", desc: "İçi akışkan Belçika çikolatası & vanilyalı dondurma topu ile", price: 160, badge: "Favori", img: "https://images.unsplash.com/photo-1606313564200-e75d5e30476c?q=80&w=800" }
+            ]
+        };
+
+        function loadAppData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('venus_app_data_v7');
+                if (!raw) return JSON.parse(JSON.stringify(initialData));
+                const parsed = JSON.parse(raw);
+                return {
+                    ...JSON.parse(JSON.stringify(initialData)),
+                    ...parsed,
+                    categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : initialData.categories,
+                    menuItems: Array.isArray(parsed.menuItems) ? parsed.menuItems : initialData.menuItems
+                };
+            } catch {
+                return JSON.parse(JSON.stringify(initialData));
+            }
+        }
+
+        let appData = loadAppData();
+        let cart = [];
+        let currentCategory = "Tümü";
+
+        function persistData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+        }
+
+        function escapeAttr(str = '') {
+            return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        // JSON DIŞA / İÇE AKTARMA
+        function exportMenuJson() {
+            const payload = {
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                whatsappPhone: appData.whatsappPhone || "905000000000",
+                categories: appData.categories,
+                menuItems: appData.menuItems
+            };
+
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const dateTag = new Date().toISOString().slice(0, 10);
+
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `venus-menu-${dateTag}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        function triggerImportMenuJson() {
+            const fileInput = document.getElementById('input-menu-json-file');
+            fileInput.value = '';
+            fileInput.click();
+        }
+
+        function normalizeImportedData(rawObj) {
+            const source = rawObj && typeof rawObj === 'object' ? rawObj : null;
+            if (!source) throw new Error('Geçersiz JSON yapısı.');
+
+            const categories = Array.isArray(source.categories) ? source.categories : null;
+            const menuItems = Array.isArray(source.menuItems) ? source.menuItems : null;
+
+            if (!categories || !menuItems) {
+                throw new Error('JSON dosyasında "categories" ve "menuItems" dizileri bulunmalıdır.');
+            }
+
+            const cleanCategories = categories
+                .filter(c => c && typeof c.name === 'string' && c.name.trim() !== '')
+                .map((c, idx) => ({
+                    id: String(c.id || `cat_${Date.now()}_${idx}`),
+                    name: c.name.trim(),
+                    icon: typeof c.icon === 'string' && c.icon.trim() ? c.icon.trim() : '🍽️'
+                }));
+
+            if (!cleanCategories.some(c => c.name === 'Tümü')) {
+                cleanCategories.unshift({ id: 'all', name: 'Tümü', icon: '🔥' });
+            }
+
+            const cleanItems = menuItems
+                .filter(item => item && typeof item.name === 'string' && item.name.trim() !== '')
+                .map((item, idx) => ({
+                    id: Number.isFinite(Number(item.id)) ? Number(item.id) : idx + 1,
+                    category: typeof item.category === 'string' && item.category.trim() ? item.category.trim() : 'Tümü',
+                    name: item.name.trim(),
+                    desc: typeof item.desc === 'string' ? item.desc.trim() : '',
+                    price: Number.isFinite(Number(item.price)) && Number(item.price) >= 0 ? Number(item.price) : 0,
+                    badge: typeof item.badge === 'string' ? item.badge.trim() : '',
+                    img: typeof item.img === 'string' && item.img.trim() ? item.img.trim() : FALLBACK_IMG
+                }));
+
+            const phone = typeof source.whatsappPhone === 'string'
+                ? source.whatsappPhone.replace(/\D/g, '')
+                : (appData.whatsappPhone || '905000000000');
+
+            return {
+                whatsappPhone: phone || appData.whatsappPhone || '905000000000',
+                adminPin: appData.adminPin || '1905',
+                categories: cleanCategories,
+                menuItems: cleanItems
+            };
+        }
+
+        function importMenuJson(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = JSON.parse(String(reader.result || ''));
+                    const normalized = normalizeImportedData(parsed);
+
+                    if (!confirm(`İçe aktarma mevcut menü ve kategorilerin üzerine yazacak (${normalized.menuItems.length} ürün). Devam edilsin mi?`)) {
+                        return;
+                    }
+
+                    appData = normalized;
+                    cart = [];
+                    currentCategory = 'Tümü';
+                    persistData();
+
+                    document.getElementById('input-admin-phone').value = appData.whatsappPhone;
+                    resetProductForm();
+                    renderAdminCategories();
+                    renderAdminCategorySelect();
+                    renderAdminProductList();
+                    updateCartUI();
+
+                    alert('Menü JSON başarıyla içe aktarıldı.');
+                } catch (err) {
+                    alert(`JSON içe aktarılamadı: ${err.message || 'Geçersiz dosya.'}`);
+                }
+            };
+            reader.onerror = () => alert('Dosya okunurken hata oluştu.');
+            reader.readAsText(file, 'utf-8');
+        }
+
+        // KATEGORİLERİ RENDER ET
+        function renderCategories() {
+            const catContainer = document.getElementById('menu-categories');
+            catContainer.innerHTML = '';
+
+            appData.categories.forEach(cat => {
+                const isActive = cat.name === currentCategory;
+                const btn = document.createElement('button');
+                btn.className = `cat-btn ${isActive ? 'active' : ''} px-4 py-2.5 rounded-2xl text-xs font-bold bg-card border border-white/10 text-gray-300 whitespace-nowrap flex items-center gap-1.5`;
+                btn.innerHTML = `<span>${escapeAttr(cat.icon || '🍽️')}</span><span>${escapeAttr(cat.name)}</span>`;
+                btn.onclick = () => filterCategory(cat.name);
+                catContainer.appendChild(btn);
+            });
+        }
+
+        // ÜRÜNLERİ RENDER ET
+        function renderMenuItems(items) {
+            const list = document.getElementById('menu-items-list');
+            list.innerHTML = '';
+
+            if (items.length === 0) {
+                list.innerHTML = `<div class="text-center py-10 text-gray-500 text-xs">Bu kategoride henüz ürün bulunmuyor.</div>`;
+                return;
+            }
+
+            items.forEach(item => {
+                const badgeHtml = item.badge
+                    ? `<span class="absolute top-2 left-2 bg-amber-500 text-black text-[9px] font-black px-2 py-0.5 rounded-md shadow z-10">${escapeAttr(item.badge)}</span>`
+                    : '';
+
+                const cartItem = cart.find(c => c.id === item.id);
+                const qty = cartItem ? cartItem.qty : 0;
+
+                list.innerHTML += `
+                    <div class="bg-card rounded-2xl p-3 flex gap-3 border border-white/5 items-center relative overflow-hidden">
+                        <div onclick="openImageModal(${item.id})" class="relative w-24 h-24 rounded-xl overflow-hidden flex-shrink-0 bg-gray-900 cursor-pointer group">
+                            <img src="${escapeAttr(item.img || FALLBACK_IMG)}" onerror="this.src='${FALLBACK_IMG}'" alt="${escapeAttr(item.name)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                            ${badgeHtml}
+                            <div class="absolute bottom-1 right-1 bg-black/60 backdrop-blur-sm text-white w-6 h-6 rounded-lg flex items-center justify-center text-[10px]">
+                                <i class="fa-solid fa-magnifying-glass-plus"></i>
+                            </div>
+                        </div>
+
+                        <div class="flex-1 flex flex-col justify-between h-24 py-0.5">
+                            <div>
+                                <h4 class="font-bold text-sm text-white leading-snug">${escapeAttr(item.name)}</h4>
+                                <p class="text-[11px] text-gray-400 line-clamp-2 mt-1 leading-tight">${escapeAttr(item.desc || '')}</p>
+                            </div>
+                            <div class="flex justify-between items-center mt-1">
+                                <span class="text-base font-black text-amber-400">${item.price} ₺</span>
+
+                                ${qty === 0 ? `
+                                    <button onclick="addToCart(${item.id})" class="px-3 py-1.5 rounded-xl bg-purple-accent text-white font-bold text-xs flex items-center gap-1 hover:bg-purple-600 transition-all">
+                                        <i class="fa-solid fa-plus text-[10px]"></i> Ekle
+                                    </button>
+                                ` : `
+                                    <div class="flex items-center gap-2 bg-gray-900 border border-purple-500/50 rounded-xl p-1">
+                                        <button onclick="changeQty(${item.id}, -1)" class="w-6 h-6 rounded-lg bg-gray-800 text-white flex items-center justify-center text-xs font-bold">-</button>
+                                        <span class="text-xs font-bold text-amber-400 px-1">${qty}</span>
+                                        <button onclick="changeQty(${item.id}, 1)" class="w-6 h-6 rounded-lg bg-purple-accent text-white flex items-center justify-center text-xs font-bold">+</button>
+                                    </div>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function filterCategory(catName) {
+            currentCategory = catName;
+            renderCategories();
+
+            if (catName === 'Tümü') {
+                renderMenuItems(appData.menuItems);
+            } else {
+                const filtered = appData.menuItems.filter(i => i.category === catName);
+                renderMenuItems(filtered);
+            }
+        }
+
+        // LIGHTBOX
+        function openImageModal(id) {
+            const item = appData.menuItems.find(m => m.id === id);
+            if (!item) return;
+
+            const imgEl = document.getElementById('lightbox-img');
+            imgEl.onerror = () => { imgEl.src = FALLBACK_IMG; };
+            imgEl.src = item.img || FALLBACK_IMG;
+            document.getElementById('lightbox-title').innerText = item.name;
+            document.getElementById('lightbox-desc').innerText = item.desc || '';
+            document.getElementById('lightbox-price').innerText = item.price + ' ₺';
+
+            document.getElementById('image-modal').classList.remove('hidden');
+        }
+
+        function closeImageModal() {
+            document.getElementById('image-modal').classList.add('hidden');
+        }
+
+        // SEPET İŞLEMLERİ
+        function addToCart(id) {
+            const item = appData.menuItems.find(m => m.id === id);
+            if (!item) return;
+
+            const existing = cart.find(c => c.id === id);
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                cart.push({ id: item.id, name: item.name, price: item.price, qty: 1 });
+            }
+            updateCartUI();
+        }
+
+        function changeQty(id, delta) {
+            const item = cart.find(c => c.id === id);
+            if (!item) return;
+
+            item.qty += delta;
+            if (item.qty <= 0) {
+                cart = cart.filter(c => c.id !== id);
+            }
+            updateCartUI();
+        }
+
+        function updateCartUI() {
+            const totalCount = cart.reduce((sum, item) => sum + item.qty, 0);
+            const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+
+            const floatingBar = document.getElementById('cart-floating-bar');
+            const modalOpen = !document.getElementById('cart-modal').classList.contains('hidden');
+
+            if (totalCount > 0) {
+                floatingBar.classList.remove('hidden');
+                document.getElementById('cart-badge-count').innerText = totalCount;
+                document.getElementById('cart-total-price').innerText = totalPrice + ' ₺';
+                if (modalOpen) renderCartModalContent();
+            } else {
+                floatingBar.classList.add('hidden');
+                closeCartModal();
+            }
+
+            filterCategory(currentCategory);
+        }
+
+        function renderCartModalContent() {
+            const cartItemsList = document.getElementById('cart-items-list');
+            cartItemsList.innerHTML = '';
+            let totalPrice = 0;
+
+            cart.forEach(item => {
+                const itemTotal = item.price * item.qty;
+                totalPrice += itemTotal;
+
+                cartItemsList.innerHTML += `
+                    <div class="flex justify-between items-center bg-gray-900/80 p-3 rounded-xl border border-gray-800">
+                        <div class="flex-1 pr-2">
+                            <h5 class="text-xs font-bold text-white">${escapeAttr(item.name)}</h5>
+                            <p class="text-[10px] text-amber-400 font-semibold">${item.price} ₺ x ${item.qty} = ${itemTotal} ₺</p>
+                        </div>
+                        <div class="flex items-center gap-2 bg-black/50 border border-gray-700 rounded-lg p-1">
+                            <button onclick="changeQty(${item.id}, -1)" class="w-6 h-6 rounded bg-gray-800 text-white flex items-center justify-center text-xs font-bold">-</button>
+                            <span class="text-xs font-bold text-white px-1">${item.qty}</span>
+                            <button onclick="changeQty(${item.id}, 1)" class="w-6 h-6 rounded bg-purple-accent text-white flex items-center justify-center text-xs font-bold">+</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            document.getElementById('cart-modal-total').innerText = totalPrice + ' ₺';
+        }
+
+        function openCartModal() {
+            renderCartModalContent();
+            document.getElementById('cart-modal').classList.remove('hidden');
+        }
+
+        function closeCartModal() {
+            document.getElementById('cart-modal').classList.add('hidden');
+        }
+
+        function sendOrderViaWhatsApp() {
+            const tableNo = document.getElementById('order-table-no').value.trim();
+            const note = document.getElementById('order-note').value.trim();
+
+            if (!tableNo) {
+                alert("Lütfen
