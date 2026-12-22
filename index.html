@@ -232,8 +232,12 @@
             <div id="qr-preview-url" style="font-size:11px; color:#666; word-break:break-all; margin-top:6px;"></div>
         </div>
 
-        <h4 style="margin-top:15px;">📂 Kategori Sıralamasını Değiştir</h4>
-        <div id="admin-cat-list" style="max-height: 150px; overflow-y: auto; background: #fdfdfd; border: 1px solid #eee; padding: 5px; border-radius: 8px;"></div>
+        <h4 style="margin-top:15px;">📂 Kategori Yönetimi (Ekle / Düzenle / Sil / Sırala)</h4>
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+            <input type="text" id="admin-new-cat-name" placeholder="Yeni kategori adı..." style="margin:0;">
+            <button type="button" class="admin-btn-sm btn-copy" style="white-space:nowrap; padding:0 12px;" onclick="addCategory()">+ Ekle</button>
+        </div>
+        <div id="admin-cat-list" style="max-height: 180px; overflow-y: auto; background: #fdfdfd; border: 1px solid #eee; padding: 5px; border-radius: 8px;"></div>
 
         <h4 style="margin-top:15px;">➕ Yeni Ürün Ekle / Düzenle</h4>
         <input type="hidden" id="admin-edit-cat">
@@ -717,6 +721,56 @@
         }
     }
 
+    function slugifyCatId(name) {
+        const base = String(name || '')
+            .toLocaleLowerCase('tr-TR')
+            .replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's')
+            .replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ç/g, 'c')
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '') || 'kategori';
+        let id = base;
+        let i = 2;
+        while (menuData.categories.some(c => c.id === id)) {
+            id = `${base}_${i++}`;
+        }
+        return id;
+    }
+
+    function addCategory() {
+        const input = document.getElementById('admin-new-cat-name');
+        const name = input.value.trim();
+        if (!name) { alert("Lütfen bir kategori adı yazın."); return; }
+        const id = slugifyCatId(name);
+        menuData.categories.push({ id, name });
+        if (!menuData.products[id]) menuData.products[id] = [];
+        input.value = "";
+        saveMenuToStorage();
+    }
+
+    function editCategory(index) {
+        const cat = menuData.categories[index];
+        if (!cat) return;
+        const newName = prompt("Yeni kategori adını girin:", cat.name);
+        if (newName === null) return;
+        const trimmed = newName.trim();
+        if (!trimmed) { alert("Kategori adı boş olamaz."); return; }
+        cat.name = trimmed;
+        saveMenuToStorage();
+    }
+
+    function deleteCategory(index) {
+        const cat = menuData.categories[index];
+        if (!cat) return;
+        const count = (menuData.products[cat.id] || []).length;
+        const msg = count > 0
+            ? `"${cat.name}" kategorisi ve içindeki ${count} ürün silinecek. Emin misiniz?`
+            : `"${cat.name}" kategorisini silmek istediğinize emin misiniz?`;
+        if (!confirm(msg)) return;
+        delete menuData.products[cat.id];
+        menuData.categories.splice(index, 1);
+        saveMenuToStorage();
+    }
+
     function renderAdminCategoryList() {
         const catList = document.getElementById('admin-cat-list');
         catList.innerHTML = "";
@@ -725,8 +779,10 @@
                 <div class="admin-item-row">
                     <span><b>${index + 1}.</b> ${escapeHtml(cat.name)}</span>
                     <div class="admin-actions">
-                        ${index > 0 ? `<button class="admin-btn-sm btn-move" onclick="moveCategory(${index}, -1)">⬆️</button>` : ''}
-                        ${index < menuData.categories.length - 1 ? `<button class="admin-btn-sm btn-move" onclick="moveCategory(${index}, 1)">⬇️</button>` : ''}
+                        ${index > 0 ? `<button type="button" class="admin-btn-sm btn-move" onclick="moveCategory(${index}, -1)">⬆️</button>` : ''}
+                        ${index < menuData.categories.length - 1 ? `<button type="button" class="admin-btn-sm btn-move" onclick="moveCategory(${index}, 1)">⬇️</button>` : ''}
+                        <button type="button" class="admin-btn-sm btn-edit" onclick="editCategory(${index})">Düzenle</button>
+                        <button type="button" class="admin-btn-sm btn-del" onclick="deleteCategory(${index})">Sil</button>
                     </div>
                 </div>
             `;
